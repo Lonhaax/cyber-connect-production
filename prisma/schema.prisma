@@ -1,0 +1,72 @@
+// Prisma schema for CyberConnect
+// Run: npx prisma migrate deploy  (production)
+//      npx prisma db push          (development)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  // Set DATABASE_URL in .env — never hard-code credentials
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  name          String?
+  passwordHash  String
+  role          Role     @default(USER)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  orders        Order[]
+
+  @@index([email])
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+model Product {
+  id           String   @id @default(cuid())
+  name         String
+  description  String?
+  priceInPence Int      // Store as integer pence — never floats for money
+  currency     String   @default("gbp")
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  orders       Order[]
+
+  @@index([active])
+}
+
+model Order {
+  id               String      @id @default(cuid())
+  stripeSessionId  String      @unique
+  productId        String
+  userId           String?
+  amountPence      Int
+  currency         String      @default("gbp")
+  status           OrderStatus @default(pending)
+  customerEmail    String
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  product  Product @relation(fields: [productId], references: [id])
+  user     User?   @relation(fields: [userId], references: [id])
+
+  @@index([stripeSessionId])
+  @@index([userId])
+  @@index([status])
+}
+
+enum OrderStatus {
+  pending
+  paid
+  refunded
+  failed
+}
